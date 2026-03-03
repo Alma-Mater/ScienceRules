@@ -40,13 +40,13 @@
     flex-shrink: 0;
   }
   header h1 {
-    font-size: 1.1rem;
+    font-size: 1.4rem;
     font-weight: 600;
     color: var(--accent);
     letter-spacing: 0.04em;
   }
   header span {
-    font-size: 0.78rem;
+    font-size: 1rem;
     color: var(--text-muted);
   }
   nav {
@@ -62,10 +62,10 @@
     background: transparent;
     border: 1px solid transparent;
     color: var(--text-muted);
-    padding: 5px 13px;
+    padding: 6px 15px;
     border-radius: 6px;
     cursor: pointer;
-    font-size: 0.78rem;
+    font-size: 0.95rem;
     font-weight: 500;
     transition: all 0.15s;
     white-space: nowrap;
@@ -99,7 +99,7 @@
     max-height: 100%;
   }
   .sidebar {
-    width: 290px;
+    width: 360px;
     background: var(--panel);
     border-left: 1px solid var(--border);
     display: flex;
@@ -119,7 +119,7 @@
   .sidebar-inner::-webkit-scrollbar-track { background: transparent; }
   .sidebar-inner::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
   .module-title {
-    font-size: 1rem;
+    font-size: 1.2rem;
     font-weight: 700;
     color: var(--accent);
     border-bottom: 1px solid var(--border);
@@ -130,9 +130,9 @@
     border-left: 3px solid var(--accent);
     border-radius: 4px;
     padding: 9px 11px;
-    font-size: 0.74rem;
+    font-size: 0.9rem;
     color: var(--text-muted);
-    line-height: 1.55;
+    line-height: 1.6;
   }
   .insight b { color: var(--text); }
   .insight.warn { border-left-color: var(--accent3); background: rgba(210,153,34,0.07); }
@@ -140,8 +140,8 @@
   label {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    font-size: 0.78rem;
+    gap: 5px;
+    font-size: 0.95rem;
     color: var(--text-muted);
   }
   label span { display: flex; justify-content: space-between; }
@@ -154,16 +154,16 @@
   .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
   button.ctrl {
     flex: 1;
-    padding: 7px 10px;
+    padding: 9px 12px;
     border-radius: 6px;
     border: 1px solid var(--border);
     background: #21262d;
     color: var(--text);
     cursor: pointer;
-    font-size: 0.78rem;
+    font-size: 0.95rem;
     font-weight: 600;
     transition: all 0.15s;
-    min-width: 60px;
+    min-width: 70px;
   }
   button.ctrl:hover { background: #30363d; border-color: var(--accent); color: var(--accent); }
   button.ctrl.active { background: var(--accent); color: #0d1117; border-color: var(--accent); }
@@ -177,17 +177,17 @@
   .stat {
     background: #21262d;
     border-radius: 6px;
-    padding: 8px 10px;
-    font-size: 0.72rem;
+    padding: 9px 11px;
+    font-size: 0.88rem;
     color: var(--text-muted);
   }
-  .stat strong { display: block; color: var(--text); font-size: 0.92rem; font-weight: 700; }
+  .stat strong { display: block; color: var(--text); font-size: 1.1rem; font-weight: 700; }
   .formula {
     font-family: 'Courier New', monospace;
-    font-size: 0.73rem;
+    font-size: 0.88rem;
     color: var(--accent2);
     background: #0a0e14;
-    padding: 7px 10px;
+    padding: 8px 11px;
     border-radius: 5px;
     border: 1px solid var(--border);
   }
@@ -292,7 +292,7 @@ function roundRect(x, y, w, h, r, fill, stroke) {
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
 }
 
-function label(text, x, y, color='#8b949e', size=11, align='center') {
+function label(text, x, y, color='#8b949e', size=14, align='center') {
   ctx.save();
   ctx.font = `${size}px 'Segoe UI', sans-serif`;
   ctx.fillStyle = color;
@@ -396,16 +396,17 @@ modules.archimedes = (() => {
       document.getElementById('arch-sz-v').textContent = s.objSize+' px';
     });
     document.getElementById('arch-drop').addEventListener('click', () => {
-      s.objY = 40; s.velY = 0;
+      s.objY = 30; s.velY = 0;
     });
     document.getElementById('arch-reset').addEventListener('click', () => {
-      s.objY = 0; s.velY = 0;
+      s.objY = 30; s.velY = 0;
     });
   }
 
   function init() {
     sidebar();
-    s.objY = 0; s.velY = 0; s.bubbles = [];
+    // Start object already in the fluid so changes are immediately visible
+    s.objY = 120; s.velY = 0; s.bubbles = []; s.surfY = undefined;
   }
 
   function loop() {
@@ -417,61 +418,82 @@ modules.archimedes = (() => {
     const cx = W()/2;
     const tankX = cx - 140, tankW = 280;
     const tankH = H() * 0.62, tankY = H() * 0.25;
-    const fluidH = tankH * 0.72;
-    const fluidY = tankY + tankH - fluidH;
+    const fluidBot = tankY + tankH;
 
-    // Tank walls
-    roundRect(tankX-4, tankY-4, tankW+8, tankH+8, 8, '#1a1f28', '#30363d');
-    drawFluid(tankX, fluidY, tankW, fluidH, 0.9);
-    drawWave(tankX, fluidY, tankW, s.waveT, 2, 0.06, 0.5);
+    // Base fluid height (the "amount" of fluid in the tank, constant)
+    const baseFluidH = tankH * 0.62;
+    const baseSurfY = fluidBot - baseFluidH; // unoccupied surface Y
 
-    // Fluid density tint
-    if (s.fluidDensity > 1.4) {
-      ctx.fillStyle = `rgba(220,190,80,${(s.fluidDensity-1.0)*0.18})`;
-      ctx.fillRect(tankX, fluidY, tankW, fluidH);
-    }
-
-    // Physics: object
-    const g = 9.8;
-    const fluidBot = fluidY + fluidH;
+    // ── Object physics first (use last frame's surface to avoid chicken-and-egg) ──
     const objSz = s.objSize;
     const objX = cx - objSz/2;
-
-    let equilY; // equilibrium y for top of object
     const ratio = s.objDensity / s.fluidDensity;
-    if (ratio >= 1) {
-      equilY = fluidBot - objSz;
-    } else {
-      const subFrac = ratio;
-      const subPx = subFrac * objSz;
-      equilY = fluidBot - subPx;
-    }
 
-    if (s.objY <= 0) s.objY = -20;
     s.objY = clamp(s.objY, -20, 600);
-
     const objActualY = tankY - objSz - 10 + s.objY;
     const objBot = objActualY + objSz;
     const objTop = objActualY;
+
+    // Use previous frame's displaced surface to compute submerged depth
+    const prevSurfY = s.surfY !== undefined ? s.surfY : baseSurfY;
+    const subDepthRaw = clamp(objBot - prevSurfY, 0, objSz);
+
+    // ── Displacement: water rises by submergedVolume / tankWidth (2D conservation) ──
+    // Derived from: tankW * rise = objSz * subDepth
+    const rise = subDepthRaw * objSz / tankW;
+    // Smooth the surface so it doesn't jitter
+    const targetSurfY = baseSurfY - rise;
+    s.surfY = s.surfY !== undefined ? lerp(s.surfY, targetSurfY, 0.18) : targetSurfY;
+    const fluidY = s.surfY;
+    const fluidH = fluidBot - fluidY;
+
+    // ── Re-compute subDepth with the now-updated surface ──
     const subDepth = clamp(objBot - fluidY, 0, objSz);
     const subFrac = subDepth / objSz;
 
-    const buoyForce = s.fluidDensity * subFrac * 1.0;
-    const weightForce = s.objDensity * 1.0;
+    // ── Physics simulation ──
+    const buoyForce = s.fluidDensity * subFrac;
+    const weightForce = s.objDensity;
     const net = (buoyForce - weightForce) * 6.0;
     s.velY += (-net * 0.016);
     s.velY *= 0.94;
     s.objY += s.velY;
 
-    // Clamp to floor
+    // Clamp to tank floor
     if (ratio >= 1 && objBot > fluidBot - 2) {
-      s.objY -= (objBot - (fluidBot-2)); s.velY = 0;
+      s.objY -= (objBot - (fluidBot - 2)); s.velY = 0;
     }
     if (objTop < tankY + 5 && s.velY < 0) { s.velY = 0; }
 
-    // Draw object (cube)
+    // ── Draw tank background ──
+    roundRect(tankX-4, tankY-4, tankW+8, tankH+8, 8, '#1a1f28', '#30363d');
+
+    // Draw base-level waterline (dashed) so the rise is visually obvious
+    ctx.save();
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(tankX - 18, baseSurfY);
+    ctx.lineTo(tankX + tankW + 18, baseSurfY);
+    ctx.strokeStyle = 'rgba(88,166,255,0.3)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    label('base level', tankX - 20, baseSurfY + 4, 'rgba(88,166,255,0.4)', 10, 'right');
+
+    // ── Draw fluid ──
+    drawFluid(tankX, fluidY, tankW, fluidH, 0.9);
+    drawWave(tankX, fluidY, tankW, s.waveT, 2, 0.06, 0.5);
+
+    // Fluid density tint (salt / dense fluid)
+    if (s.fluidDensity > 1.4) {
+      ctx.fillStyle = `rgba(220,190,80,${(s.fluidDensity - 1.0) * 0.18})`;
+      ctx.fillRect(tankX, fluidY, tankW, fluidH);
+    }
+
+    // ── Draw object ──
     const floatColor = ratio < 1 ? '#58a6ff' : '#f85149';
-    roundRect(objX, objActualY, objSz, objSz, 5, floatColor+'33', floatColor);
+    roundRect(objX, objActualY, objSz, objSz, 5, floatColor + '33', floatColor);
 
     // Submerged overlay
     if (subDepth > 0) {
@@ -479,46 +501,56 @@ modules.archimedes = (() => {
       ctx.beginPath();
       ctx.rect(tankX, fluidY, tankW, fluidH);
       ctx.clip();
-      roundRect(objX, objActualY, objSz, objSz, 5, floatColor+'66', 'transparent');
+      roundRect(objX, objActualY, objSz, objSz, 5, floatColor + '66', 'transparent');
       ctx.restore();
     }
 
-    // Force arrows
-    if (s.objY > -15) {
-      const arrowX = objX + objSz + 12;
-      const midY = objActualY + objSz/2;
-      const bLen = clamp(subFrac * 60, 4, 60);
-      const wLen = clamp((s.objDensity/2.0) * 55, 4, 70);
-      if (bLen > 4) arrow(arrowX, midY, arrowX, midY - bLen, '#3fb950', 2);
-      arrow(arrowX, midY, arrowX, midY + wLen, '#f85149', 2);
-      label('F_b', arrowX+8, midY - bLen/2, '#3fb950', 10, 'left');
-      label('W', arrowX+8, midY + wLen/2+4, '#f85149', 10, 'left');
+    // ── Displacement rise annotation ──
+    if (rise > 1) {
+      const riseX = tankX + tankW + 22;
+      arrow(riseX, baseSurfY, riseX, fluidY - 2, '#d29922', 2);
+      label(`+${rise.toFixed(1)}px`, riseX + 6, (baseSurfY + fluidY) / 2, '#d29922', 11, 'left');
+      label('displaced', riseX + 6, (baseSurfY + fluidY) / 2 + 14, '#d29922', 10, 'left');
     }
 
-    // Bubbles
+    // ── Force arrows ──
+    if (s.objY > -15) {
+      const arrowX = objX - 20;
+      const midY = objActualY + objSz / 2;
+      const bLen = clamp(subFrac * 70, 4, 70);
+      const wLen = clamp((s.objDensity / 2.0) * 65, 4, 80);
+      if (bLen > 4) { arrow(arrowX, midY, arrowX, midY - bLen, '#3fb950', 2.5); label('F_b', arrowX - 6, midY - bLen / 2, '#3fb950', 11, 'right'); }
+      arrow(arrowX, midY, arrowX, midY + wLen, '#f85149', 2.5);
+      label('W', arrowX - 6, midY + wLen / 2 + 4, '#f85149', 11, 'right');
+    }
+
+    // ── Bubbles ──
     if (ratio < 1 && Math.random() < 0.06 && s.objY > -15) {
-      s.bubbles.push({ x: objX + Math.random()*objSz, y: fluidY + fluidH*0.8, r: 1.5+Math.random()*2, vy: -0.6-Math.random()*0.5, life: 1.5+Math.random() });
+      s.bubbles.push({ x: objX + Math.random() * objSz, y: fluidY + fluidH * 0.8, r: 1.5 + Math.random() * 2, vy: -0.6 - Math.random() * 0.5, life: 1.5 + Math.random() });
     }
     for (const b of s.bubbles) {
       b.y += b.vy; b.life -= 0.016;
-      if (b.y > fluidY) drawBubble(b.x, b.y, b.r, b.life*0.4);
+      if (b.y > fluidY) drawBubble(b.x, b.y, b.r, b.life * 0.4);
     }
     s.bubbles = s.bubbles.filter(b => b.life > 0 && b.y > fluidY);
 
-    // Labels
-    label('Tank', tanklabel_x(tankX, tankW), tankY - 12, '#8b949e', 11);
-    label(`Fluid: ${s.fluidDensity.toFixed(2)} g/cm³`, cx, fluidY + fluidH*0.7, 'rgba(150,210,255,0.5)', 11);
-    label(ratio<1?'FLOATING':'SINKING', cx, tankY + tankH + 25, ratio<1?'#3fb950':'#f85149', 13);
+    // ── Canvas labels ──
+    label('Tank', tanklabel_x(tankX, tankW), tankY - 14, '#8b949e', 14);
+    label(`Fluid: ${s.fluidDensity.toFixed(2)} g/cm³`, cx, fluidY + fluidH * 0.75, 'rgba(150,210,255,0.6)', 14);
+    label(ratio < 1 ? '▲ FLOATING' : '▼ SINKING', cx, tankY + tankH + 28, ratio < 1 ? '#3fb950' : '#f85149', 16);
 
-    // Sidebar stats
+    // ── Sidebar stats ──
     const statsEl = document.getElementById('arch-stats');
     if (statsEl) {
-      const pctSub = clamp(subFrac*100, 0, 100);
+      const pctSub = clamp(subFrac * 100, 0, 100);
+      const riseM = (rise / tankH * 100).toFixed(1);
       statsEl.innerHTML = `
-        <div class="stat"><strong>${(buoyForce*100).toFixed(1)} N</strong>Buoyant Force</div>
-        <div class="stat"><strong>${(weightForce*100).toFixed(1)} N</strong>Weight</div>
+        <div class="stat"><strong>${(buoyForce * 100).toFixed(1)} N</strong>Buoyant Force</div>
+        <div class="stat"><strong>${(weightForce * 100).toFixed(1)} N</strong>Weight</div>
         <div class="stat"><strong>${pctSub.toFixed(1)}%</strong>Submerged</div>
         <div class="stat"><strong>${ratio.toFixed(2)}</strong>Density Ratio</div>
+        <div class="stat"><strong>+${riseM}%</strong>Water Rise</div>
+        <div class="stat"><strong>${objSz}²</strong>Object Vol (px²)</div>
       `;
     }
   }
@@ -630,12 +662,16 @@ modules.siphon = (() => {
     const ahC = buckets[2].y + buckets[2].h - buckets[2].level * buckets[2].h;
 
     if (s.running && s.primed) {
-      const rate = 0.0004;
-      // Flow A → B: only if A absolute fluid level is above C (the outlet drives it)
-      if (ahA > ahC + 2) {
-        s.bucketA = clamp(s.bucketA - rate*1.5, 0.02, 0.99);
-        s.bucketC = clamp(s.bucketC + rate, 0.02, 0.99);
-        s.bucketB = clamp(s.bucketB + (ahA < ahB ? rate*0.5 : -rate*0.3), 0.02, 0.99);
+      // ahA/ahB/ahC are screen-Y of each water surface: LOWER screen Y = HIGHER elevation
+      // Flow occurs when A's surface is higher than C's (ahA < ahC in screen coords)
+      const rate = 0.004;
+      if (ahA < ahC - 2) {
+        // Water drains from A, optionally passes through B, accumulates in C
+        s.bucketA = clamp(s.bucketA - rate, 0.02, 0.99);
+        s.bucketC = clamp(s.bucketC + rate * 0.9, 0.02, 0.99);
+        // B acts as relay: slowly equalises toward flow level
+        const targetB = (s.bucketA + s.bucketC) * 0.5;
+        s.bucketB = lerp(s.bucketB, targetB, 0.03);
         document.getElementById('s-a').value = s.bucketA;
         document.getElementById('s-b').value = s.bucketB;
         document.getElementById('s-c').value = s.bucketC;
@@ -644,7 +680,7 @@ modules.siphon = (() => {
         document.getElementById('s-c-v').textContent = Math.round(s.bucketC*100)+'%';
       } else {
         s.running = false;
-        document.getElementById('s-start').textContent = 'Equilibrium';
+        document.getElementById('s-start').textContent = 'Equilibrium ✓';
       }
     }
 
@@ -654,8 +690,8 @@ modules.siphon = (() => {
       const fy = bk.y + bk.h - bk.h * bk.level;
       drawFluid(bk.x, fy, bk.w, bk.h*bk.level, 0.9);
       drawWave(bk.x, fy, bk.w, t*1.2, 1.5, 0.1, 0.4);
-      label(bk.label, bk.x + bk.w/2, bk.y + bk.h + 16, '#8b949e', 10);
-      label(Math.round(bk.level*100)+'%', bk.x + bk.w/2, fy - 6, '#58a6ff', 10);
+      label(bk.label, bk.x + bk.w/2, bk.y + bk.h + 18, '#8b949e', 13);
+      label(Math.round(bk.level*100)+'%', bk.x + bk.w/2, fy - 8, '#58a6ff', 13);
     }
 
     // Draw siphon pipes
@@ -717,11 +753,11 @@ modules.siphon = (() => {
     for (let i = 0; i < 2; i++) {
       const seg = pipeSegments[i];
       const midX = (buckets[i].x + buckets[i].w/2 + buckets[i+1].x + buckets[i+1].w/2) / 2;
-      label(s.primed ? 'LOW P' : 'NO PRIME', midX, seg.peakY - 8, s.primed ? '#d29922' : '#f85149', 9);
+      label(s.primed ? 'LOW P' : 'NO PRIME', midX, seg.peakY - 10, s.primed ? '#d29922' : '#f85149', 12);
     }
 
     // Atmospheric pressure indicator
-    label('Patm acts here ↓', W()/2, H()*0.08, '#8b949e', 10);
+    label('Patm acts here ↓', W()/2, H()*0.08, '#8b949e', 13);
 
     // Stats
     const statsEl = document.getElementById('s-stats');
