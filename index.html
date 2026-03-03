@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fluid Dynamics Visualizer</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --accent: #58a6ff;
+    --accent2: #3fb950;
+    --accent3: #d29922;
+    --accent4: #f85149;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --fluid: rgba(30, 120, 220, 0.82);
+    --fluid-top: rgba(80, 170, 255, 0.55);
+    --fluid-light: rgba(100,210,255,0.55);
+    --water: #1e6fd4;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    padding: 10px 24px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+  header h1 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 0.04em;
+  }
+  header span {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+  nav {
+    display: flex;
+    gap: 4px;
+    padding: 8px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  nav button {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    padding: 5px 13px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 500;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  nav button:hover { color: var(--text); border-color: var(--border); }
+  nav button.active {
+    background: var(--accent);
+    color: #0d1117;
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+  .canvas-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow: hidden;
+  }
+  canvas {
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #0a0e14;
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+  }
+  .sidebar {
+    width: 290px;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .sidebar-inner {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .sidebar-inner::-webkit-scrollbar { width: 5px; }
+  .sidebar-inner::-webkit-scrollbar-track { background: transparent; }
+  .sidebar-inner::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .module-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+  .insight {
+    background: rgba(88, 166, 255, 0.07);
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    padding: 9px 11px;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    line-height: 1.55;
+  }
+  .insight b { color: var(--text); }
+  .insight.warn { border-left-color: var(--accent3); background: rgba(210,153,34,0.07); }
+  .insight.good { border-left-color: var(--accent2); background: rgba(63,185,80,0.07); }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+  label span { display: flex; justify-content: space-between; }
+  label span em { color: var(--accent); font-style: normal; font-weight: 600; }
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.ctrl {
+    flex: 1;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #21262d;
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 600;
+    transition: all 0.15s;
+    min-width: 60px;
+  }
+  button.ctrl:hover { background: #30363d; border-color: var(--accent); color: var(--accent); }
+  button.ctrl.active { background: var(--accent); color: #0d1117; border-color: var(--accent); }
+  button.ctrl.danger { border-color: var(--accent4); color: var(--accent4); }
+  button.ctrl.danger:hover { background: var(--accent4); color: #0d1117; }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .stat {
+    background: #21262d;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+  .stat strong { display: block; color: var(--text); font-size: 0.92rem; font-weight: 700; }
+  .formula {
+    font-family: 'Courier New', monospace;
+    font-size: 0.73rem;
+    color: var(--accent2);
+    background: #0a0e14;
+    padding: 7px 10px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+  }
+  .separator { border: none; border-top: 1px solid var(--border); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>&#9651; Fluid Dynamics Visualizer</h1>
+  <span>Interactive physical demonstrations — Roman hydro, piping, buoyancy, aerodynamics</span>
+</header>
+
+<nav id="nav">
+  <button class="active" data-module="archimedes">Archimedes &amp; Buoyancy</button>
+  <button data-module="siphon">Multi-Bucket Siphon</button>
+  <button data-module="venturi">Venturi / Bernoulli</button>
+  <button data-module="submarine">Submarine Ballast</button>
+  <button data-module="pascal">Pascal Hydraulic Press</button>
+  <button data-module="torricelli">Torricelli Efflux</button>
+  <button data-module="coriolis">Coriolis Effect</button>
+  <button data-module="hydraulicram">Hydraulic Ram Pump</button>
+</nav>
+
+<div class="main">
+  <div class="canvas-area">
+    <canvas id="cv"></canvas>
+  </div>
+  <div class="sidebar">
+    <div class="sidebar-inner" id="sb"></div>
+  </div>
+</div>
+
+<script>
+// ─── Canvas setup ──────────────────────────────────────────────────────────
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+function resizeCanvas() {
+  const area = cv.parentElement;
+  const W = area.clientWidth - 32;
+  const H = area.clientHeight - 32;
+  cv.width  = Math.min(W, Math.round(H * 1.45));
+  cv.height = Math.min(H, Math.round(W / 1.45));
+}
+resizeCanvas();
+window.addEventListener('resize', () => { resizeCanvas(); modules[currentModule]?.init?.(); });
+
+// ─── Utilities ─────────────────────────────────────────────────────────────
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const W = () => cv.width;
+const H = () => cv.height;
+
+function drawFluid(x, y, w, h, alpha=1, dark=false) {
+  const c1 = dark ? `rgba(10,60,130,${alpha})` : `rgba(28,110,210,${alpha})`;
+  const c2 = dark ? `rgba(25,90,180,${alpha})` : `rgba(50,150,240,${alpha})`;
+  const g = ctx.createLinearGradient(x, y, x, y+h);
+  g.addColorStop(0, c2); g.addColorStop(1, c1);
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h);
+}
+
+function drawWave(x, y, w, t, amp=2.5, freq=0.04, alpha=0.9) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  for (let i = 0; i <= w; i++) {
+    ctx.lineTo(x+i, y + Math.sin((i * freq) + t) * amp);
+  }
+  ctx.lineTo(x+w, y-6);
+  ctx.lineTo(x, y-6);
+  ctx.closePath();
+  ctx.fillStyle = `rgba(80,170,255,${alpha})`;
+  ctx.fill();
+}
+
+function drawBubble(bx, by, br, alpha=0.5) {
+  ctx.beginPath();
+  ctx.arc(bx, by, br, 0, Math.PI*2);
+  ctx.strokeStyle = `rgba(180,230,255,${alpha})`;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function drawPipe(x, y, w, h, angle=0, color='#555') {
+  ctx.save();
+  ctx.translate(x+w/2, y+h/2);
+  ctx.rotate(angle);
+  const rx = w/2, ry = h/2;
+  ctx.fillStyle = '#30363d';
+  ctx.fillRect(-rx, -ry, w, h);
+  ctx.fillStyle = color;
+  ctx.fillRect(-rx+3, -ry+3, w-6, h-6);
+  ctx.restore();
+}
+
+function roundRect(x, y, w, h, r, fill, stroke) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+}
+
+function label(text, x, y, color='#8b949e', size=11, align='center') {
+  ctx.save();
+  ctx.font = `${size}px 'Segoe UI', sans-serif`;
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+function arrow(x1, y1, x2, y2, color='#58a6ff', lw=1.5) {
+  const ang = Math.atan2(y2-y1, x2-x1);
+  const hs = 8;
+  ctx.beginPath();
+  ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
+  ctx.moveTo(x2,y2);
+  ctx.lineTo(x2 - hs*Math.cos(ang-0.4), y2 - hs*Math.sin(ang-0.4));
+  ctx.moveTo(x2,y2);
+  ctx.lineTo(x2 - hs*Math.cos(ang+0.4), y2 - hs*Math.sin(ang+0.4));
+  ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke();
+}
+
+function particles(list, dt) {
+  for (const p of list) {
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.life -= dt;
+  }
+  return list.filter(p => p.life > 0);
+}
+
+// ─── Module registry ───────────────────────────────────────────────────────
+const modules = {};
+let currentModule = 'archimedes';
+let animId = null;
+let t = 0;
+
+function switchModule(name) {
+  if (animId) cancelAnimationFrame(animId);
+  currentModule = name;
+  t = 0;
+  document.getElementById('sb').innerHTML = '';
+  modules[name].init();
+  modules[name].loop();
+  document.querySelectorAll('#nav button').forEach(b => {
+    b.classList.toggle('active', b.dataset.module === name);
+  });
+}
+
+document.querySelectorAll('#nav button').forEach(b => {
+  b.addEventListener('click', () => switchModule(b.dataset.module));
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// MODULE 1 — ARCHIMEDES & BUOYANCY
+// ══════════════════════════════════════════════════════════════════════════════
+modules.archimedes = (() => {
+  const s = {
+    objDensity: 0.7,
+    fluidDensity: 1.0,
+    objSize: 60,
+    objY: 0,
+    velY: 0,
+    bubbles: [],
+    waveT: 0,
+  };
+
+  function sidebar() {
+    const sb = document.getElementById('sb');
+    sb.innerHTML = `
+<div class="module-title">Archimedes' Principle</div>
+<div class="insight"><b>Counterintuitive:</b> An object floats when its <em>average</em> density is less than the fluid's — shape doesn't matter. A steel ship floats because it traps air, lowering average density below water.</div>
+<label><span>Object Density <em id="arch-od-v">0.70 g/cm³</em></span>
+  <input type="range" id="arch-od" min="0.1" max="2.0" step="0.01" value="0.7">
+</label>
+<label><span>Fluid Density <em id="arch-fd-v">1.00 g/cm³</em></span>
+  <input type="range" id="arch-fd" min="0.5" max="2.5" step="0.01" value="1.0">
+</label>
+<label><span>Object Size <em id="arch-sz-v">60 px</em></span>
+  <input type="range" id="arch-sz" min="20" max="110" step="1" value="60">
+</label>
+<div class="btn-row">
+  <button class="ctrl" id="arch-drop">Drop Object</button>
+  <button class="ctrl" id="arch-reset">Reset</button>
+</div>
+<hr class="separator">
+<div class="stat-grid" id="arch-stats"></div>
+<div class="formula">F_b = ρ_fluid · V_sub · g<br>W = ρ_obj · V_total · g<br>Net = F_b − W</div>
+<div class="insight warn"><b>Roman application:</b> Roman engineers used buoyancy calculations to design floating mills on the Tiber and load cargo ships to known safe drafts using Plimsoll-style marks.</div>
+    `;
+    const od = document.getElementById('arch-od');
+    const fd = document.getElementById('arch-fd');
+    const sz = document.getElementById('arch-sz');
+    od.addEventListener('input', () => {
+      s.objDensity = parseFloat(od.value);
+      document.getElementById('arch-od-v').textContent = s.objDensity.toFixed(2)+' g/cm³';
+    });
+    fd.addEventListener('input', () => {
+      s.fluidDensity = parseFloat(fd.value);
+      document.getElementById('arch-fd-v').textContent = s.fluidDensity.toFixed(2)+' g/cm³';
+    });
+    sz.addEventListener('input', () => {
+      s.objSize = parseInt(sz.value);
+      document.getElementById('arch-sz-v').textContent = s.objSize+' px';
+    });
+    document.getElementById('arch-drop').addEventListener('click', () => {
+      s.objY = 40; s.velY = 0;
+    });
+    document.getElementById('arch-reset').addEventListener('click', () => {
+      s.objY = 0; s.velY = 0;
+    });
+  }
+
+  function init() {
+    sidebar();
+    s.objY = 0; s.velY = 0; s.bubbles = [];
+  }
+
+  function loop() {
+    animId = requestAnimationFrame(loop);
+    t += 0.016;
+    s.waveT += 0.035;
+    ctx.clearRect(0, 0, W(), H());
+
+    const cx = W()/2;
+    const tankX = cx - 140, tankW = 280;
+    const tankH = H() * 0.62, tankY = H() * 0.25;
+    const fluidH = tankH * 0.72;
+    const fluidY = tankY + tankH - fluidH;
+
+    // Tank walls
+    roundRect(tankX-4, tankY-4, tankW+8, tankH+8, 8, '#1a1f28', '#30363d');
+    drawFluid(tankX, fluidY, tankW, fluidH, 0.9);
+    drawWave(tankX, fluidY, tankW, s.waveT, 2, 0.06, 0.5);
+
+    // Fluid density tint
+    if (s.fluidDensity > 1.4) {
+      ctx.fillStyle = `rgba(220,190,80,${(s.fluidDensity-1.0)*0.18})`;
+      ctx.fillRect(tankX, fluidY, tankW, fluidH);
+    }
+
+    // Physics: object
+    const g = 9.8;
+    const fluidBot = fluidY + fluidH;
+    const objSz = s.objSize;
+    const objX = cx - objSz/2;
+
+    let equilY; // equilibrium y for top of object
+    const ratio = s.objDensity / s.fluidDensity;
+    if (ratio >= 1) {
+      equilY = fluidBot - objSz;
+    } else {
+      const subFrac = ratio;
+      const subPx = subFrac * objSz;
+      equilY = fluidBot - subPx;
+    }
+
+    if (s.objY <= 0) s.objY = -20;
+    s.objY = clamp(s.objY, -20, 600);
+
+    const objActualY = tankY - objSz - 10 + s.objY;
+    const objBot = objActualY + objSz;
+    const objTop = objActualY;
+    const subDepth = clamp(objBot - fluidY, 0, objSz);
+    const subFrac = subDepth / objSz;
+
+    const buoyForce = s.fluidDensity * subFrac * 1.0;
+    const weightForce = s.objDensity * 1.0;
+    const net = (buoyForce - weightForce) * 6.0;
+    s.velY += (-net * 0.016);
+    s.velY *= 0.94;
+    s.objY += s.velY;
+
+    // Clamp to floor
+    if (ratio >= 1 && objBot > fluidBot - 2) {
+      s.objY -= (objBot - (fluidBot-2)); s.velY = 0;
+    }
+    if (objTop < tankY + 5 && s.velY < 0) { s.velY = 0; }
+
+    // Draw object (cube)
+    const floatColor = ratio < 1 ? '#58a6ff' : '#f85149';
+    roundRect(objX, objActualY, objSz, objSz, 5, floatColor+'33', floatColor);
+
+    // Submerged overlay
+    if (subDepth > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(tankX, fluidY, tankW, fluidH);
+      ctx.clip();
+      roundRect(objX, objActualY, objSz, objSz, 5, floatColor+'66', 'transparent');
+      ctx.restore();
+    }
+
+    // Force arrows
+    if (s.objY > -15) {
+      const arrowX = objX + objSz + 12;
+      const midY = objActualY + objSz/2;
+      const bLen = clamp(subFrac * 60, 4, 60);
+      const wLen = clamp((s.objDensity/2.0) * 55, 4, 70);
+      if (bLen > 4) arrow(arrowX, midY, arrowX, midY - bLen, '#3fb950', 2);
+      arrow(arrowX, midY, arrowX, midY + wLen, '#f85149', 2);
+      label('F_b', arrowX+8, midY - bLen/2, '#3fb950', 10, 'left');
+      label('W', arrowX+8, midY + wLen/2+4, '#f85149', 10, 'left');
+    }
+
+    // Bubbles
+    if (ratio < 1 && Math.random() < 0.06 && s.objY > -15) {
+      s.bubbles.push({ x: objX + Math.random()*objSz, y: fluidY + fluidH*0.8, r: 1.5+Math.random()*2, vy: -0.6-Math.random()*0.5, life: 1.5+Math.random() });
+    }
+    for (const b of s.bubbles) {
+      b.y += b.vy; b.life -= 0.016;
+      if (b.y > fluidY) drawBubble(b.x, b.y, b.r, b.life*0.4);
+    }
+    s.bubbles = s.bubbles.filter(b => b.life > 0 && b.y > fluidY);
+
+    // Labels
+    label('Tank', tanklabel_x(tankX, tankW), tankY - 12, '#8b949e', 11);
+    label(`Fluid: ${s.fluidDensity.toFixed(2)} g/cm³`, cx, fluidY + fluidH*0.7, 'rgba(150,210,255,0.5)', 11);
+    label(ratio<1?'FLOATING':'SINKING', cx, tankY + tankH + 25, ratio<1?'#3fb950':'#f85149', 13);
+
+    // Sidebar stats
+    const statsEl = document.getElementById('arch-stats');
+    if (statsEl) {
+      const pctSub = clamp(subFrac*100, 0, 100);
+      statsEl.innerHTML = `
+        <div class="stat"><strong>${(buoyForce*100).toFixed(1)} N</strong>Buoyant Force</div>
+        <div class="stat"><strong>${(weightForce*100).toFixed(1)} N</strong>Weight</div>
+        <div class="stat"><strong>${pctSub.toFixed(1)}%</strong>Submerged</div>
+        <div class="stat"><strong>${ratio.toFixed(2)}</strong>Density Ratio</div>
+      `;
+    }
+  }
+
+  function tanklabel_x(tx, tw) { return tx + tw/2; }
+
+  return { init, loop };
+})();
+
+// ══════════════════════════════════════════════════════════════════════════════
+// MODULE 2 — MULTI-BUCKET SIPHON
+// ══════════════════════════════════════════════════════════════════════════════
+modules.siphon = (() => {
+  const s = {
+    running: false,
+    primed: false,
+    flowT: 0,
+    bucketA: 0.85,
+    bucketB: 0.15,
+    bucketC: 0.42,
+    pipeAbove: false, // whether pipe rises above both buckets
+    particles: [],
+  };
+
+  function sidebar() {
+    document.getElementById('sb').innerHTML = `
+<div class="module-title">Multi-Bucket Siphon</div>
+<div class="insight"><b>Counterintuitive:</b> A siphon moves fluid <em>uphill</em> continuously with no pump — driven only by gravity downstream. The fluid must be primed (no air break) and the outlet must be <em>lower</em> than the source.</div>
+<label><span>Bucket A Level <em id="s-a-v">85%</em></span>
+  <input type="range" id="s-a" min="0.05" max="0.99" step="0.01" value="0.85">
+</label>
+<label><span>Bucket B (mid-height) Level <em id="s-b-v">15%</em></span>
+  <input type="range" id="s-b" min="0.05" max="0.99" step="0.01" value="0.15">
+</label>
+<label><span>Bucket C Level <em id="s-c-v">42%</em></span>
+  <input type="range" id="s-c" min="0.05" max="0.99" step="0.01" value="0.42">
+</label>
+<div class="btn-row">
+  <button class="ctrl" id="s-prime">Prime Siphon</button>
+  <button class="ctrl" id="s-start">Start Flow</button>
+  <button class="ctrl danger" id="s-break">Break Siphon</button>
+</div>
+<hr class="separator">
+<div class="stat-grid" id="s-stats"></div>
+<div class="formula">Q ∝ √(2g·Δh)<br>Δh = h_source − h_outlet</div>
+<div class="insight warn"><b>Roman/Modern use:</b> Roman aqueducts used inverted siphons (lead pipes) to cross valleys — an early application of siphon physics under atmospheric pressure limits. Modern fuel systems use siphons for tank-to-tank transfers.</div>
+<div class="insight good"><b>Key constraint:</b> Maximum siphon height ≈ 10.3 m (at sea level) — above this, water vaporizes, breaking the siphon. This was a known limit in ancient Persian qanats.</div>
+    `;
+    const sliders = [['s-a','bucketA','s-a-v'],['s-b','bucketB','s-b-v'],['s-c','bucketC','s-c-v']];
+    for (const [id, key, vid] of sliders) {
+      document.getElementById(id).addEventListener('input', e => {
+        s[key] = parseFloat(e.target.value);
+        document.getElementById(vid).textContent = Math.round(s[key]*100)+'%';
+        if (s.running) s.running = false;
+      });
+    }
+    document.getElementById('s-prime').addEventListener('click', () => {
+      s.primed = true; s.flowT = 0;
+      document.getElementById('s-prime').textContent = '✓ Primed';
+    });
+    document.getElementById('s-start').addEventListener('click', () => {
+      if (!s.primed) { document.getElementById('s-start').textContent = 'Prime first!'; return; }
+      s.running = !s.running;
+      document.getElementById('s-start').textContent = s.running ? '⏸ Pause' : 'Start Flow';
+    });
+    document.getElementById('s-break').addEventListener('click', () => {
+      s.primed = false; s.running = false;
+      document.getElementById('s-prime').textContent = 'Prime Siphon';
+      document.getElementById('s-start').textContent = 'Start Flow';
+    });
+  }
+
+  function init() { sidebar(); s.running = false; s.primed = false; s.particles = []; }
+
+  function loop() {
+    animId = requestAnimationFrame(loop);
+    t += 0.016;
+    ctx.clearRect(0, 0, W(), H());
+
+    const bw = 70, bh = 130;
+    const pad = 36;
+    const totalW = 3*bw + 2*90 + 2*pad;
+    const startX = W()/2 - totalW/2;
+
+    // Bucket positions (A: left-high, B: middle-medium, C: right-low)
+    const buckets = [
+      { x: startX,           y: H()*0.28, w: bw, h: bh, level: s.bucketA, label: 'A (Source)', color: '#1e6fd4' },
+      { x: startX + bw+90,   y: H()*0.38, w: bw, h: bh, level: s.bucketB, label: 'B (Relay)',  color: '#1a9e6e' },
+      { x: startX + 2*bw+180,y: H()*0.50, w: bw, h: bh, level: s.bucketC, label: 'C (Outlet)', color: '#d29922' },
+    ];
+
+    // Siphon pipe geometry: A top → rise → connect above → drop → B top → rise → C
+    // Two pipes: A→B and B→C
+    const pipeSegments = [];
+    for (let i = 0; i < 2; i++) {
+      const src = buckets[i], dst = buckets[i+1];
+      const srcFluidY = src.y + src.h - src.h*src.level;
+      const dstFluidY = dst.y + dst.h - dst.h*dst.level;
+      const srcTopX = src.x + src.w/2;
+      const dstTopX = dst.x + dst.w/2;
+      const peakY = Math.min(src.y, dst.y) - 35;
+      pipeSegments.push({ srcX: srcTopX, srcY: srcFluidY, dstX: dstTopX, dstY: dstFluidY,
+        peakY, flowing: s.running && s.primed });
+    }
+
+    // Check flow direction: A > B only flows if A fluid > B fluid (relative heights absolute)
+    const ahA = buckets[0].y + buckets[0].h - buckets[0].level * buckets[0].h;
+    const ahB = buckets[1].y + buckets[1].h - buckets[1].level * buckets[1].h;
+    const ahC = buckets[2].y + buckets[2].h - buckets[2].level * buckets[2].h;
+
+    if (s.running && s.primed) {
+      const rate = 0.0004;
+      // Flow A → B: only if A absolute fluid level is above C (the outlet drives it)
+      if (ahA > ahC + 2) {
+        s.bucketA = clamp(s.bucketA - rate*1.5, 0.02, 0.99);
+        s.bucketC = clamp(s.bucketC + rate, 0.02, 0.99);
+        s.bucketB = clamp(s.bucketB + (ahA < ahB ? rate*0.5 : -rate*0.3), 0.02, 0.99);
+        document.getElementById('s-a').value = s.bucketA;
+        document.getElementById('s-b').value = s.bucketB;
+        document.getElementById('s-c').value = s.bucketC;
+        document.getElementById('s-a-v').textContent = Math.round(s.bucketA*100)+'%';
+        document.getElementById('s-b-v').textContent = Math.round(s.bucketB*100)+'%';
+        document.getElementById('s-c-v').textContent = Math.round(s.bucketC*100)+'%';
+      } else {
+        s.running = false;
+        document.getElementById('s-start').textContent = 'Equilibrium';
+      }
+    }
+
+    // Draw buckets
+    for (const bk of buckets) {
+      roundRect(bk.x-3, bk.y-3, bk.w+6, bk.h+6, 4, '#1a1f28', '#30363d');
+      const fy = bk.y + bk.h - bk.h * bk.level;
+      drawFluid(bk.x, fy, bk.w, bk.h*bk.level, 0.9);
+      drawWave(bk.x, fy, bk.w, t*1.2, 1.5, 0.1, 0.4);
+      label(bk.label, bk.x + bk.w/2, bk.y + bk.h + 16, '#8b949e', 10);
+      label(Math.round(bk.level*100)+'%', bk.x + bk.w/2, fy - 6, '#58a6ff', 10);
+    }
+
+    // Draw siphon pipes
+    for (let i = 0; i < 2; i++) {
+      const seg = pipeSegments[i];
+      const src = buckets[i], dst = buckets[i+1];
+      const srcX = src.x + src.w/2, dstX = dst.x + dst.w/2;
+      const peakY = seg.peakY;
+      const pipeColor = s.primed ? (s.running ? '#3fb950' : '#58a6ff') : '#444';
+
+      // Draw pipe outline
+      ctx.beginPath();
+      ctx.moveTo(srcX, src.y + src.h * 0.1);
+      ctx.lineTo(srcX, peakY);
+      ctx.lineTo(dstX, peakY);
+      ctx.lineTo(dstX, dst.y + dst.h * 0.1);
+      ctx.strokeStyle = '#30363d'; ctx.lineWidth = 10; ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(srcX, src.y + src.h * 0.1);
+      ctx.lineTo(srcX, peakY);
+      ctx.lineTo(dstX, peakY);
+      ctx.lineTo(dstX, dst.y + dst.h * 0.1);
+      ctx.strokeStyle = pipeColor+'88'; ctx.lineWidth = 7; ctx.stroke();
+
+      // Animated flow particles in pipe
+      if (s.running && s.primed && Math.random() < 0.3) {
+        s.particles.push({ seg: i, pos: 0, speed: 0.006 + Math.random()*0.004, alpha: 0.9 });
+      }
+    }
+
+    // Animate particles along pipe paths
+    s.particles = s.particles.filter(p => p.pos <= 1);
+    for (const p of s.particles) {
+      p.pos += p.speed;
+      const seg = pipeSegments[p.seg];
+      const src = buckets[p.seg], dst = buckets[p.seg+1];
+      const srcX = src.x + src.w/2, dstX = dst.x + dst.w/2;
+      const peakY = seg.peakY;
+      const sy = src.y + src.h * 0.1;
+      const dy = dst.y + dst.h * 0.1;
+
+      // Path: (srcX, sy) → (srcX, peakY) → (dstX, peakY) → (dstX, dy)
+      const totalPath = (sy - peakY) + Math.abs(dstX - srcX) + (dy - peakY);
+      const dist = p.pos * totalPath;
+      let px, py;
+      const seg1 = sy - peakY;
+      const seg2 = Math.abs(dstX - srcX);
+      if (dist < seg1) { px = srcX; py = sy - dist; }
+      else if (dist < seg1+seg2) { px = srcX + (dstX-srcX)*(dist-seg1)/seg2; py = peakY; }
+      else { px = dstX; py = peakY + (dist-seg1-seg2); }
+
+      ctx.beginPath();
+      ctx.arc(px, py, 3, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(80,200,255,${p.alpha * (1 - p.pos*0.4)})`;
+      ctx.fill();
+    }
+
+    // Pressure labels at pipe peaks
+    for (let i = 0; i < 2; i++) {
+      const seg = pipeSegments[i];
+      const midX = (buckets[i].x + buckets[i].w/2 + buckets[i+1].x + buckets[i+1].w/2) / 2;
+      label(s.primed ? 'LOW P' : 'NO PRIME', midX, seg.peakY - 8, s.primed ? '#d29922' : '#f85149', 9);
+    }
+
+    // Atmospheric pressure indicator
+    label('Patm acts here ↓', W()/2, H()*0.08, '#8b949e', 10);
+
+    // Stats
+    const statsEl = document.getElementById('s-stats');
+    if (statsEl) {
+      const dpAC = ((buckets[0].y + buckets[0].h) - (buckets[2].y + buckets[2].h) +
+                    (buckets[2].level - buckets[0].level) * bh);
+      statsEl.innerHTML = `
+        <div class="stat"><strong>${s.primed?'YES':'NO'}</strong>Siphon Primed</div>
+        <div class="stat"><strong>${s.running?'FLOWING':'STOPPED'}</strong>Flow State</div>
+        <div class="stat"><strong>${Math.round(s.bucketA*100)}%</strong>Bucket A</div>
+        <div class="stat"><strong>${Math.round(s.bucketC*100)}%</strong>Bucket C</div>
+      `;
+    }
+  }
+
+  return { init, loop };
+})();
+
+// ══════════════════════════════════════════════════════════════════════════════
+// MODULE 3 — VENTURI / BERNOULLI
+// ══════════════════════════════════════════════════════════════════════════════
+modules.venturi = (() => {
+  const s = { flowSpeed: 0.5, constriction: 0.45, particles: [] };
+
+  function sidebar() {
+    document.getElementById('sb').innerHTML = `
+<div class="module-title">Venturi Effect / Bernoulli</div>
+<div class="insight"><b>Counterintuitive:</b> Pressure is <em>lowest</em> where velocity is <em>highest</em> — squeezing fluid speeds it up but sucks the walls inward. This is why airplane wings generate lift and why pipes can implode.</div>
+<label><span>Flow Speed <em id="v-sp-v">50%</em></span>
+  <input type="range" id="v-sp" min="0.05" max="1" step="0.01" value="0.5">
+</label>
+<label><span>Constriction <em id="v-co-v">45%</em></span>
+  <input type="range" id="v-co" min="0.15" max="0.75" step="0.01" value="0.45">
+</label>
+<hr class="separator">
+<div class="stat-grid" id="v-stats"></div>
+<div class="formula">A₁v₁ = A₂v₂ (continuity)<br>P + ½ρv² + ρgh = const<br>v₂ = v₁·(A₁/A₂)</div>
+<div class="insight warn"><b>Practical uses:</b> Carburetor fuel injection, Pitot tubes on aircraft (airspeed), venturi scrubbers in industrial pipes, Roman lead pipe fistulae sizing optimization.</div>
+<div class="insight good"><b>Cavitation warning:</b> If velocity rises high enough, local pressure drops below vapor pressure — bubbles form and implode violently, eroding pipes and propellers.</div>
+    `;
+    document.getElementById('v-sp').addEventListener('input', e => {
+      s.flowSpeed = parseFloat(e.target.value);
+      document.getElementById('v-sp-v').textContent = Math.round(s.flowSpeed*100)+'%';
+    });
+    document.getElementById('v-co').addEventListener('input', e => {
+      s.constriction = parseFloat(e.target.value);
+      document.getElementById('v-co-v').textContent = Math.round(s.constriction*100)+'%';
+    });
+  }
+
+  function init() { sidebar(); s.particles = []; }
+
+  function loop() {
+    animId = requestAnimationFrame(loop);
+    t += 0.016;
+    ctx.clearRect(0, 0, W(), H());
+
+    const cx = W()/2, cy = H()/2;
+    const pipeW = W()*0.72, pipeH = H()*0.22;
+    const px = cx - pipeW/2, py = cy - pipeH/2;
+    const narrowFrac = s.constriction; // fraction of full height at narrowest
+    const transW = pipeW * 0.18;
+
+    // Sections: inlet | taper | narrow | expand | outlet
+    const inletW  = pipeW * 0.22;
+    const outletW = pipeW * 0.22;
+    const narrowW = pipeW * 0.18;
+    const taperW  = (pipeW - inletW - outletW - narrowW) / 2;
+
+    const secs = [
+      { x: px,                          w: inletW,  h: pipeH,           label: 'Inlet' },
+      { x: px + inletW,                 w: taperW,  h: pipeH,           label: '' },
+      { x: px + inletW + taperW,        w: narrowW, h: pipeH*narrowFrac, label: 'Throat' },
+      { x: px + inletW + taperW+narrowW,w: taperW,  h: pipeH,           label: '' },
+      { x: px + inletW+2*taperW+narrowW,w: outletW, h: pipeH,           label: 'Outlet' },
+    ];
+
+    // Draw pipe shape
+    ctx.beginPath();
+    const top = (h) => cy - h/2;
+    ctx.moveTo(px, top(pipeH));
+    ctx.lineTo(px+inletW, top(pipeH));
+    ctx.lineTo(px+inletW+taperW, top(pipeH*narrowFrac));
+    ctx.lineTo(px+inletW+taperW+narrowW, top(pipeH*narrowFrac));
+    ctx.lineTo(px+inletW+2*taperW+narrowW, top(pipeH));
+    ctx.lineTo(px+pipeW, top(pipeH));
+    ctx.lineTo(px+pipeW, top(pipeH)+pipeH);
+    ctx.lineTo(px+inletW+2*taperW+narrowW, top(pipeH)+pipeH);
+    ctx.lineTo(px+inletW+taperW+narrowW, top(pipeH*narrowFrac)+pipeH*narrowFrac);
+    ctx.lineTo(px+inletW+taperW, top(pipeH*narrowFrac)+pipeH*narrowFrac);
+    ctx.lineTo(px+inletW, top(pipeH)+pipeH);
+    ctx.lineTo(px, top(pipeH)+pipeH);
+    ctx.closePath();
+    ctx.fillStyle = '#1a1f28';
+    ctx.fill();
+    ctx.strokeStyle = '#30363d'; ctx.lineWidth = 2; ctx.stroke();
+
+    // Fill with fluid
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(28,110,210,0.75)';
+    ctx.fill();
+    ctx.fillStyle = 'rgba(28,110,210,0.75)';
+    ctx.fillRect(px, top(pipeH), pipeW, pipeH);
+    ctx.restore();
+
+    // Velocity in each section (continuity: A1v1 = A2v2)
+    const v1 = s.flowSpeed;
+    const A1 = pipeH, A2 = pipeH * narrowFrac;
+    const v2 = v1 * (A1 / A2);
+    const P1base = 1.0;
+    const rho = 1.0;
+    const P2 = P1base + 0.5*rho*v1*v1 - 0.5*rho*v2*v2; // Bernoulli
+
+    // Pressure columns (manometers)
+    const manPositions = [
+      { x: px+inletW*0.5,  v: v1, P: P1base, label: 'P₁' },
+      { x: px+inletW+taperW+narrowW*0.5, v: v2, P: P2, label: 'P₂ (throat)' },
+      { x: px+inletW+2*taperW+narrowW+outletW*0.5, v: v1, P: P1base, label: 'P₃' },
+    ];
+
+    for (const m of manPositions) {
+      const colX = m.x;
+      const colBot = cy + pipeH * 0.6;
+      const colH = clamp(m.P * 55, 5, 120);
+      const colY = colBot - colH;
+      roundRect(colX-6, colBot-120, 12, 120, 3, '#21262d', '#30363d');
+      const pressColor = m.P < 0.5*P1base ? '#f85149' : (m.P < P1base*0.8 ? '#d29922' : '#3fb950');
+      roundRect(colX-5, colY, 10, colH, 2, pressColor+'99', pressColor);
+      label(m.label, colX, colBot + 14, '#8b949e', 9);
+      label(m.P.toFixed(2), colX, colY - 4, pressColor, 10);
+    }
+
+    // Flow particles
+    if (Math.random() < 0.25) {
+      s.particles.push({ x: px+5, y: cy + (Math.random()-0.5)*pipeH*0.7, vy: 0, alive: true });
+    }
+    for (const p of s.particles) {
+      // determine local pipe height and velocity at x position
+      const rx = p.x - px;
+      let localH, localV;
+      if (rx < inletW) { localH = pipeH; localV = v1; }
+      else if (rx < inletW+taperW) {
+        const r = (rx-inletW)/taperW;
+        localH = lerp(pipeH, pipeH*narrowFrac, r);
+        localV = v1 * (pipeH/localH);
+      } else if (rx < inletW+taperW+narrowW) { localH = pipeH*narrowFrac; localV = v2; }
+      else if (rx < inletW+2*taperW+narrowW) {
+        const r = (rx-inletW-taperW-narrowW)/taperW;
+        localH = lerp(pipeH*narrowFrac, pipeH, r);
+        localV = v1 * (pipeH/localH);
+      } else { localH = pipeH; localV = v1; }
+
+      // clamp y to local pipe
+      const localTop = cy - localH/2 + 4;
+      const localBot = cy + localH/2 - 4;
+      p.y = clamp(p.y, localTop, localBot);
+      const vx = localV * 2.8;
+      p.x += vx;
+      if (p.x > px+pipeW+10) p.alive = false;
+
+      const alpha = clamp(0.8 - (p.x - px - pipeW + 40)/40, 0, 0.8);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.5, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(120,210,255,${alpha})`;
+      ctx.fill();
+    }
+    s.particles = s.particles.filter(p => p.alive).slice(-80);
+
+    // Velocity arrows in sections
+    const arrowSecs = [
+      { x: px+inletW*0.5, v: v1 },
+      { x: px+inletW+taperW+narrowW/2, v: v2 },
+      { x: px+inletW+2*taperW+narrowW+outletW/2, v: v1 },
+    ];
+    for (const a of arrowSecs) {
+      const aLen = clamp(a.v * 35, 8, 60);
+      arrow(a.x - aLen/2, cy, a.x + aLen/2, cy, '#58a6ff', 2);
+      label(`v=${a.v.toFixed(2)}`, a.x, cy - (a === arrowSecs[1] ? pipeH*narrowFrac/2+18 : pipeH/2+18), '#58a6ff', 9);
+    }
+
+    // Cavitation warning
+    if (P2 < 0) {
+      label('⚠ CAVITATION RISK', cx, H()*0.88, '#f85149', 12);
+    }
+
+    // Stats sidebar
+    const statsEl = document.getElementById('v-stats');
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <div class="stat"><strong>${v1.toFixed(2)} m/s</strong>Inlet Velocity</div>
+        <div class="stat"><strong>${v2.toFixed(2)} m/s</strong>Throat Velocity</div>
+        <div class="stat"><strong>${P1base.toFixed(2)} Pa</strong>Inlet Pressure</div>
+        <div class="stat"><strong>${P2.toFixed(2)} Pa</strong>Throat Pressure</div>
+      `;
+    }
+  }
+
+  return { init, loop };
+})();
+
+// ══════════════════════════════════════════════════════════════════════════════
+// MODULE 4 — SUBMARINE BALLAST
+// ══════════════════════════════════════════════════════════════════════════════
+modules.submarine = (() => {
+  const s = {
+    ballast: 0.3,     // 0 = empty (surface), 1 = full (dive)
+    depth: 0,
+    velY: 0,
+    targetBallast: 0.3,
+    bubbles: [],
+    pitch: 0,
+  };
+
+  function sidebar() {
+    document.getElementById('sb').innerHTML = `
+<div class="module-title">Submarine Ballast Tanks</div>
+<div class="insight"><b>How it works:</b> Ballast tanks flood with seawater to increase average density above the hull. To surface, compressed air purges the water. The submarine floats at the depth where its average density equals seawater.</div>
+<label><span>Ballast Fill Level <em id="sub-b-v">30%</em></span>
+  <input type="range" id="sub-b" min="0" max="1" step="0.01" value="0.3">
+</label>
+<div class="btn-row">
+  <button class="ctrl" id="sub-surface">↑ Surface</button>
+  <button class="ctrl" id="sub-neutral">◆ Neutral</button>
+  <button class="ctrl" id="sub-dive">↓ Dive</button>
+</div>
+<hr class="separator">
+<div class="stat-grid" id="sub-stats"></div>
+<div class="formula">ρ_avg = (ρ_hull·V_hull + ρ_water·V_ballast)<br>       / (V_hull + V_ballast)<br>Dive when ρ_avg > ρ_seawater</div>
+<div class="insight warn"><b>Depth pressure:</b> For every 10 m depth, pressure increases ~1 atm. At 300 m (combat depth) hull experiences 31 atm. Ballast tank geometry must withstand collapse pressure.</div>
+<div class="insight good"><b>Historical note:</b> The concept was understood by Borelli (1680) who designed a leather-bag ballast system. Modern nuclear submarines use internal and external ballast tanks with high-pressure air banks.</div>
+    `;
+    const bs = document.getElementById('sub-b');
+    bs.addEventListener('input', e => {
+      s.targetBallast = parseFloat(e.target.value);
+      document.getElementById('sub-b-v').textContent = Math.round(s.targetBallast*100)+'%';
+    });
+    document.getElementById('sub-surface').addEventListener('click', () => {
+      s.targetBallast = 0.05;
+      bs.value = 0.05;
+      document.getElementById('sub-b-v').textContent = '5%';
+    });
+    document.getElementById('sub-neutral').addEventListener('click', () => {
+      s.targetBallast = 0.48;
+      bs.value = 0.48;
+      document.getElementById('sub-b-v').textContent = '48%';
+    });
+    document.getElementById('sub-dive').addEventListener('click', () => {
+      s.targetBallast = 0.92;
+      bs.value = 0.92;
+      document.getElementById('sub-b-v').textContent = '92%';
+    });
+  }
+
+  function init() { sidebar(); s.depth = 0; s.velY = 0; s.bubbles = []; }
+
+  function loop() {
+    animId = requestAnimationFrame(loop);
+    t += 0.016;
+    ctx.clearRect(0, 0, W(), H());
+
+    // Ballast eases toward target
+    s.ballast = lerp(s.ballast, s.targetBallast, 0.02);
+    const seawaterDensity = 1.025;
+    const hullDensity = 0.45;
+    const avgDensity = hullDensity + s.ballast * 0.60;
+    const buoyancy = (seawaterDensity - avgDensity) * 0.08;
+    s.velY -= buoyancy;
+    s.velY *= 0.97;
+    s.depth = clamp(s.depth + s.velY, 0, 1);
+
+    // Draw ocean
+    const oceanTop = H()*0.1;
+    const g = ctx.createLinearGradient(0, oceanTop, 0, H()*0.95);
+    g.addColorStop(0, '#0d2a41'); g.addColorStop(1, '#040d1a');
+    ctx.fillStyle = g; ctx.fillRect(0, oceanTop, W(), H()*0.95-oceanTop);
+    drawWave(0, oceanTop, W(), t*0.7, 4, 0.025, 0.35);
+
+    // Surface label
+    label('Sea Surface', W()/2, oceanTop - 8, '#8b949e', 10);
+
+    // Depth markers
+    for (let d = 0; d <= 4; d++) {
+      const dy = oceanTop + (H()*0.82-oceanTop) * d/4;
+      ctx.beginPath(); ctx.moveTo(12, dy); ctx.lineTo(22, dy);
+      ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1; ctx.stroke();
+      label(`${d*100}m`, 30, dy+4, '#30363d', 9, 'left');
+    }
+
+    // Submarine position
+    const subW = 160, subH = 48;
+    const subY = oceanTop + s.depth * (H()*0.82 - oceanTop - subH) + s.depth * 10;
+    const subX = W()/2 - subW/2;
+
+    // Bubbles when surfacing
+    if (s.ballast < s.targetBallast + 0.01 && s.velY < -0.001 && Math.random() < 0.2) {
+      s.bubbles.push({ x: subX + Math.random()*subW, y: subY, r: 1.5+Math.random()*2.5, vy: -0.8-Math.random(), life: 2 });
+    }
+    for (const b of s.bubbles) {
+      b.y += b.vy; b.x += Math.sin(t*3+b.r)*0.3; b.life -= 0.016;
+      if (b.y > oceanTop) drawBubble(b.x, b.y, b.r, b.life*0.3);
+    }
+    s.bubbles = s.bubbles.filter(b => b.life > 0 && b.y > oceanTop);
+
+    // Draw sub hull
+    ctx.save();
+    ctx.translate(subX + subW/2, subY + subH/2);
+    ctx.rotate(s.pitch);
+    // Main hull (ellipse)
+    ctx.beginPath();
+    ctx.ellipse(0, 0, subW/2, subH/2, 0, 0, Math.PI*2);
+    const hullG = ctx.createLinearGradient(0, -subH/2, 0, subH/2);
+    hullG.addColorStop(0, '#4a5568'); hullG.addColorStop(1, '#2d3748');
+    ctx.fillStyle = hullG; ctx.fill();
+    ctx.strokeStyle = '#718096'; ctx.lineWidth = 1.5; ctx.stroke();
+    // Conning tower
+    ctx.beginPath();
+    ctx.roundRect(-12, -subH/2-22, 24, 22, [5,5,2,2]);
+    ctx.fillStyle = '#3a4456'; ctx.fill();
+    ctx.strokeStyle = '#718096'; ctx.lineWidth = 1; ctx.stroke();
+    // Propeller
+    ctx.beginPath();
+    ctx.arc(-subW/2+8, 0, 8, 0, Math.PI*2);
+    ctx.strokeStyle = '#a0aec0'; ctx.lineWidth = 2; ctx.stroke();
+    // Bow
+    label('◀', subW/2 - 18, 5, '#a0aec0', 14, 'center');
+
+    // Ballast tank overlay on hull
+    const bFill = s.ballast;
+    const tankYOffset = subH*0.25;
+    ctx.fillStyle = `rgba(30,110,210,${bFill*0.65})`;
+    ctx.beginPath();
+    ctx.ellipse(0, tankYOffset, subW*0.38, subH*0.22, 0, Math.PI, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0, tankYOffset, subW*0.38, subH*0.22, 0, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(80,160,255,0.4)'; ctx.lineWidth = 1; ctx.stroke();
+    label(`Ballast ${Math.round(s.ballast*100)}%`, 0, tankYOffset+5, 'rgba(150,200,255,0.7)', 9);
+    ctx.restore();
+
+    // Depth/pressure readout
+    const depthM = Math.round(s.depth * 400);
+    const pressureAtm = 1 + depthM/10;
+    label(`Depth: ${depthM} m`, W()*0.88, subY + subH/2, '#58a6ff', 11, 'right');
+    label(`${pressureAtm.toFixed(1)} atm`, W()*0.88, subY + subH/2+15, '#d29922', 10, 'right');
+
+    // Force arrows
+    const arrowX = subX + subW + 20;
+    const arrowMidY = subY + subH/2;
+    const bLen = clamp((seawaterDensity - avgDensity) * 120, -60, 60);
+    if (bLen > 2) { arrow(arrowX, arrowMidY, arrowX, arrowMidY-bLen, '#3fb950', 2); label('F_b', arrowX+6, arrowMidY-bLen/2, '#3fb950', 10, 'left'); }
+    if (bLen < -2) { arrow(arrowX, arrowMidY, arrowX, arrowMidY-bLen, '#f85149', 2); label('W', arrowX+6, arrowMidY-bLen/2, '#f85149', 10, 'left'); }
+
+    // Stats
+    const statsEl = document.getElementById('sub-stats');
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <div class="stat"><strong>${depthM} m</strong>Depth</div>
+        <div class="stat"><strong>${pressureAtm.toFixed(1)} atm</strong>Pressure</div>
+        <div class="stat"><strong>${avgDensity.toFixed(3)}</strong>Avg Density</div>
+        <div class="stat"><strong>${avgDensity > seawaterDensity ? 'DIVING' : avgDensity < seawaterDensity ? 'RISING' : 'NEUTRAL'}</strong>State</div>
+      `;
+    }
+  }
+
+  return { init, loop };
+})();
+
+// ══════════════════════════════════════════════════════════════════════════════
+// MODULE 5 — PASCAL'S HYDRAULIC PRESS
+// ══════════════════════════════════════════════════════════════════════════════
+modules.pascal = (() => {
+  const s = { forceIn: 0.3, pistonA: 0.15, displacement: 0, animT: 0 };
+
+  function sidebar() {
+    document.getElementById('sb').innerHTML = `
+<div class="module-title">Pascal's Hydraulic Press</div>
+<div class="insight"><b>Principle:</b> Pressure is transmitted equally throughout an enclosed fluid. A small force on a small piston creates equal pressure that acts on a large piston with multiplied force — the basis of all hydraulic machinery.</div>
+<label><span>Input Force <em id="p-f-v">30%</em></span>
+  <input type="range" id="p-f" min="0.05" max="1" step="0.01" value="0.3">
+</label>
+<label><span>Input Piston Area <em id="p-a-v">15%</em></span>
+  <input type="range" id="p-a" min="0.05" max="0.45" step="0.01" value="0.15">
+</label>
+<hr class="separator">
+<div class="stat-grid" id="p-stats"></div>
+<div class="formula">P = F₁/A₁ = F₂/A₂<br>F₂ = F₁ · (A₂/A₁)<br>A₂ fixed at 1.0</div>
+<div class="insight warn"><b>Ancient/Roman:</b> Screw presses (olive oil, wine) are mechanical Pascal analogs. True hydraulic presses date to 1795 (Bramah patent). Modern: car lifts, aircraft landing gear, excavators all rely on this principle.</div>
+<div class="insight good"><b>Trade-off:</b> Force is multiplied, but displacement is divided by the same ratio — energy is conserved. You push a small piston far to move a large piston a little.</div>
+    `;
+    document.getElementById('p-f').addEventListener('input', e => {
+      s.forceIn = parseFloat(e.target.value);
+      document.getElementById('p-f-v').textContent = Math.round(s.forceIn*100)+'%';
+    });
+    document.getElementById('p-a').addEventListener('input', e => {
+      s.pistonA = parseFloat(e.target.value);
+      document.getElementById('p-a-v').textContent = Math.round(s.pistonA*100)+'%';
+    });
+  }
+
+  function init() { sidebar(); }
+
+  function loop() {
+    animId = requestAnimationFrame(loop);
+    t += 0.016;
+    s.animT += 0.02;
+    ctx.clearRect(0, 0, W(), H());
+
+    const cx = W()/2, cy = H()/2;
+    const piston2Area = 1.0;
+    const pressure = s.forceIn / s.pistonA;
+    const force2 = pressure * piston2Area;
+    const disp2 = s.pistonA / piston2Area; // displacement ratio
+
+    // Animated piston positions
+    const push = Math.abs(Math.sin(s.animT)) * s.forceIn * 40;
+    const outputDisp = push * disp2;
+
+    // Layout
+    const bw1 = 44 + s.pistonA * 100, bh = 140;
+    const bw2 = 100;
+    const connH = 30, connW = cx - bw1/2 - bw2/2 - 20;
+    const leftX = cx - connW/2 - bw1 - 20;
+    const rightX = cx + connW/2 + 20;
+    const chamberY = cy - bh/2;
+    const connY = chamberY + bh - connH/2 - 10;
+
+    // Left chamber
+    roundRect(leftX, chamberY, bw1, bh, 4, '#1a1f28', '#30363d');
+    // Right chamber (larger)
+    roundRect(rightX, chamberY, bw2, bh, 4, '#1a1f28', '#30363d');
+    // Connecting pipe
+    roundRect(leftX+bw1, connY, rightX-(leftX+bw1), connH, 3, '#1a1f28', '#30363d');
+    // Fluid
+    const fluidH1 = bh - push - 10;
+    const fluidH2 = bh - outputDisp - 10;
+    drawFluid(leftX+3, chamberY + bh - fluidH1 - 3, bw1-6, fluidH1, 0.85);
+    drawFluid(rightX+3, chamberY + bh - fluidH2 - 3, bw2-6, fluidH2, 0.85);
+    drawFluid(leftX+bw1, connY+3, rightX-(leftX+bw1), connH-6, 0.85);
+
+    // Piston 1 (small, pushed down)
+    const p1Y = chamberY + push;
+    roundRect(leftX+4, p1Y, bw1-8, 14, 3, '#58a6ff', '#a0c8ff');
+    label('Piston 1', leftX+bw1/2, chamberY-12, '#58a6ff', 10);
+    label(`A₁=${s.pistonA.toFixed(2)}`, leftX+bw1/2, chamberY-2, '#8b949e', 9);
+    // Input force arrow
+    arrow(leftX+bw1/2, chamberY-55, leftX+bw1/2, p1Y-2, '#3fb950', 2);
+    label(`F₁=${s.forceIn.toFixed(2)}`, leftX+bw1/2, chamberY-60, '#3fb950', 10);
+
+    // Piston 2 (large, pushed up)
+    const p2Y = chamberY + 10 + outputDisp;
+    roundRect(rightX+4, p2Y, bw2-8, 14, 3, '#d29922', '#ffe08a');
+    label('Piston 2', rightX+bw2/2, chamberY-12, '#d29922', 10);
+    label(`A₂=1.0`, rightX+bw2/2, chamberY-2, '#8b949e', 9);
+    // Output force arrow (upward from piston)
+    arrow(rightX+bw2/2, p2Y+14, rightX+bw2/2, p2Y+14+force2*25, '#d29922', 2);
+    label(`F₂=${force2.toFixed(1)}`, rightX + bw2/2, p2Y+14+force2*25+14, '#d29922', 10);
+
+    // Pressure label in pipe
+    const pColor = pressure > 2 ? '#f85149' : '#58a6ff';
+    label(`P = ${pressure.toFixed(2)} Pa`, cx, connY + connH/2 + 5, pColor, 10);
+
+    // Stats
+    const statsEl = document.getElementById('p-stats');
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <div class="stat"><strong>${s.forceIn.toFixed(2)} N</strong>Input Force</div>
+        <div class="stat"><strong>${force2.toFixed(1)} N</strong>Output Force</div>
+        <div class="stat"><strong>${pressure.toFixed(2)} Pa</strong>Pressure</div>
+        <div class="stat"><strong>${(piston2Area/s.pistonA).toFixed(1)}×</strong>Force Ratio</div>
+      `;
+    }
+  }
+
+  return { init, loop };
+})();
+
+// ══════════════════════════════════════════════════════════════════════════════
+// MODULE 6 — TORRICELLI'S EFFLUX
+// ══════════════════════════════════════════════════════════════════════════════
+modules.torricelli = (() => {
+  const s = {
+    level: 0.85,
+    holes: [0.25, 0.55, 0.82], // fraction from top of tank where holes are
+    orificeSize: 0.008,
+    streams: [[], [], []],
+    running: true,
+  };
+
+  function sidebar() {
+    document.getElementById('sb').innerHTML = `
+<div class="module-title">Torricelli's Efflux</div>
+<div class="insight"><b>Counterintuitive:</b> A hole near the top of a full tank shoots water <em>less far</em> than a mid-level hole — not because less pressure, but because the jet is horizontal but has less height to fall. Maximum range occurs at the hole at <em>half-depth</em>.</div>
+<label><span>Water Level <em id="to-l-v">85%</em></span>
+  <input type="range" id="to-l" min="0.1" max="0.99" step="0.01" value="0.85">
+</label>
+<label><span>Orifice Size <em id="to-o-v">0.8%</em></span>
+  <input type="range" id="to-o" min="0.003" max="0.025" step="0.001" value="0.008">
+</label>
+<div class="btn-row">
+  <button class="ctrl" id="to-run">⏸ Pause</button>
+  <button class="ctrl" id="to-reset">Refill</button>
+</div>
+<hr class="separator">
+<div class="stat-grid" id="to-stats"></div>
+<div class="formula">v = √(2g·h)<br>Range x = v·√(2·H_fall/g)<br>Max range at h = H/2</div>
+<div class="insight warn"><b>Roman design:</b> Castellum aquae (distribution tanks) used precisely sized orifices (fistulae) to control flow to different city districts. Larger fistulae = more flow, not proportional to area — Torricelli pressure matters too.</div>
+    `;
+    document.getElementById('to-l').addEventListener('input', e => {
+      s.level = parseFloat(e.target.value);
+      document.getElementById('to-l-v').textContent = Math.round(s.level*100)+'%';
+    });
+    document.getElementById('to-o').addEventListener('input', e => {
+      s.orificeSize = parseFloat(e.target.value);
+      document.getElementById('to-o-v').textContent = (s.orificeSize*100).toFixed(1)+'%';
+      s.streams = [[], [], []];
+    });
+    document.getElementById('to-run').addEventListener('click', () => {
+      s.running = !s.running;
+      document.getElementById('to-run').textContent = s.running ? '⏸ Pause' : '▶ Resume';
+    });
+    document.getElementById('to-reset').addEventListener('click', () => {
+      s.level = 0.85;
+      document.getElementById('to-l').value = 0.85;
+      document.getElementById('to-l-v').textContent = '85%';
+      s.streams = [[], [], []];
+    });
+  }
+
+  function init() { sidebar(); s.streams = [[],[],[]]; }
+
+  function loop() {
+    animId = requestAnimationFrame(loop);
+    t += 0.016;
+    ctx.clearRect(0, 0, W(), H());
+
+    const tankW = 90, tankH = H()*0.58;
+    const tankX = W()*0.22, tankY = H()*0.14;
+    const fluidH = tankH * s.level;
+    const fluidY = tankY + tankH - fluidH;
+    const g = 9.8;
+
+    // Tank
+    roundRect(tankX-4, tankY-4, tankW+8, tankH+8, 6, '#1a1f28', '#30363d');
+    drawFluid(tankX, fluidY, tankW, fluidH, 0.9);
+    drawWave(tankX, fluidY, tankW, t*0.8, 2, 0.1, 0.4);
+
+    // Drain from holes
+    if (s.running) {
+      let totalOutflow = 0;
+      for (const hf of s.holes) {
+        const hDepth = clamp(s.level - hf, 0, 1) * tankH;
+        const v = Math.sqrt(2 * g * hDepth * 0.01);
+        totalOutflow += s.orificeSize * v;
+      }
+      s.level = clamp(s.level - totalOutflow * 0.0003, 0.01, 0.99);
+      document.getElementById('to-l').value = s.level;
+      document.getElementById('to-l-v').textContent = Math.round(s.level*100)+'%';
+    }
+
+    // Holes and streams
+    const velocities = [];
+    for (let i = 0; i < 3; i++) {
+      const hf = s.holes[i];
+      const holeY = tankY + hf * tankH;
+      const holeX = tankX + tankW;
+      const hDepth = clamp(s.level*tankH - hf*tankH, 0, tankH);
+      const v = Math.sqrt(2 * g * hDepth * 0.008);
+      velocities.push(v);
+
+      // Draw hole
+      ctx.beginPath();
+      ctx.arc(holeX, holeY, 4, 0, Math.PI*2);
+      ctx.fillStyle = hDepth > 0 ? '#1e6fd4' : '#30363d';
+      ctx.fill();
+
+      // Emit particles
+      if (s.running && hDepth > 1 && Math.random() < 0.4) {
+        s.streams[i].push({ x: holeX, y: holeY, vx: v*18+Math.random()*2, vy: (Math.random()-0.5)*1.5, life: 2.5 });
+      }
+
+      // Update + draw particles
+      const floor = tankY + tankH + 30;
+      for (const p of s.streams[i]) {
+        p.vx *= 0.998; p.vy += 0.18; p.x += p.vx; p.y += p.vy; p.life -= 0.016;
+        const alpha = clamp(p.life * 0.4, 0, 0.8);
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, Math.PI*2);
+        ctx.fillStyle = `rgba(80,170,255,${alpha})`; ctx.fill();
+        if (p.y > floor) p.life = 0;
+      }
+      s.streams[i] = s.streams[i].filter(p => p.life > 0);
+
+      // Velocity label
+      label(`h${i+1}: v=${v.toFixed(2)}`, holeX + 10, holeY + 4, '#58a6ff', 9, 'left');
+    }
+
+    // Maximum range indicator
+    const hMid = s.holes[1]; // middle hole
+    const midY = tankY + hMid * tankH;
+    ctx.beginPath();
+    ctx.setLineDash([4,4]);
+    ctx.moveTo(tankX + tankW + 5, midY);
+    ctx.lineTo(tankX + tankW + 5 + velocities[1]*18, midY);
+    ctx.strokeStyle = '#d2992244'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.setLineDash([]);
+    label('Max range ← mid-hole', tankX + tankW + 10, midY - 8, '#d29922', 9, 'left');
+
+    // Floor line
+    const floorY = tankY + tankH + 30;
+    ctx.beginPath(); ctx.moveTo(tankX, floorY); ctx.lineTo(W()*0.9, floorY);
+    ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1.5; ctx.stroke();
+
+    // Stats
+    const statsEl = document.getElementById('to-stats');
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <div class="stat"><strong>${velocities[0].toFixed(2)} m/s</strong>Top hole v</div>
+        <div class="stat"><strong>${velocities[1].toFixed(2)} m/s</strong>Mid hole v</div>
+        <div class="stat"><strong>${velocities[2].toFixed(2)} m/s</strong>Bot hole v</div>
+        <div class="stat"><strong>${Math.round(s.level*100)}%</strong>Tank Level</div>
+      `;
+    }
+  }
+
+  return { init, loop };
+})();
+
+// ══════════════════════════════════════════════════════════════════════════════
+// MODULE 7 — CORIOLIS EFFECT
+// ══════════════════════════════════════════════════════════════════════════════
+modules.coriolis = (() => {
+  const s = {
+    latitude: 45,
+    speed: 0.6,
+    hemisphere: 'north',
+    trails: [],
+    firing: false,
+    showInertial: true,
+    showRotating: true,
+  };
+
+  function sidebar() {
+    document.getElementById('sb').innerHTML = `
+<div class="module-title">Coriolis Effect</div>
+<div class="insight"><b>Counterintuitive:</b> There's no actual Coriolis force — it's a <em>fictitious force</em> that appears when you observe motion in a rotating reference frame (Earth). A shell fired north in the northern hemisphere curves <em>right</em>.</div>
+<label><span>Latitude <em id="co-lat-v">45°</em></span>
+  <input type="range" id="co-lat" min="0" max="90" step="1" value="45">
+</label>
+<label><span>Projectile Speed <em id="co-sp-v">60%</em></span>
+  <input type="range" id="co-sp" min="0.1" max="1" step="0.01" value="0.6">
+</label>
+<div class="btn-row">
+  <button class="ctrl" id="co-hem">Hemisphere: North</button>
+  <button class="ctrl" id="co-fire">Fire!</button>
+  <button class="ctrl" id="co-clear">Clear</button>
+</div>
+<hr class="separator">
+<div class="stat-grid" id="co-stats"></div>
+<div class="formula">a_cor = −2Ω × v<br>Ω = 7.27×10⁻⁵ rad/s<br>Deflection ∝ sin(latitude)</div>
+<div class="insight warn"><b>Aviation/Artillery:</b> Long-range shells (>20 km) and intercontinental missiles require Coriolis corrections. Sniper rounds at >1 km also need correction. Airlines pre-program routes with Earth-rotation compensation.</div>
+<div class="insight good"><b>Drain myth:</b> Toilets do NOT reliably swirl due to Coriolis — the effect is 10,000× weaker than basin geometry. Only large, slow formations (cyclones, anticyclones) reliably show it.</div>
+    `;
+    document.getElementById('co-lat').addEventListener('input', e => {
+      s.latitude = parseInt(e.target.value);
+      document.getElementById('co-lat-v').textContent = s.latitude+'°';
+    });
+    document.getElementById('co-sp').addEventListener('input', e => {
+      s.speed = parseFloat(e.target.value);
+      document.getElementById('co-sp-v').textContent = Math.round(s.speed*100)+'%';
+    });
+    document.getElementById('co-hem').addEventListener('click', () => {
+      s.hemisphere = s.hemisphere === 'north' ? 'south' : 'north';
+      document.getElementById('co-hem').textContent = `Hemisphere: ${s.hemisphere === 'north' ? 'North' : 'South'}`;
+    });
+    document.getElementById('co-fire').addEventListener('click', () => {
+      const cx = W()/2, cy = H()/2 + 20;
+      const ang = -Math.PI/2; // fire north (up)
+      const spd = s.speed * 3.5;
+      const latRad = s.latitude * Math.PI/180;
+      const omega = 0.00015 * Math.sin(latRad) * (s.hemisphere === 'north' ? 1 : -1);
+      s.trails.push({
+        x: cx, y: cy, vx: Math.cos(ang)*spd, vy: Math.sin(ang)*spd,
+        omega, pts: [{x:cx,y:cy}], t: 0, done: false,
+        inertialPts: [{x:cx,y:cy}], ix: cx, iy: cy, ivx: Math.cos(ang)*spd, ivy: Math.sin(ang)*spd,
+      });
+    });
+    document.getElementById('co-clear').addEventListener('click', () => { s.trails = []; });
+  }
+
+  function init() { sidebar(); s.trails = []; }
+
+  function loop() {
+    animId = requestAnimationFrame(loop);
+    t += 0.016;
+    ctx.clearRect(0, 0, W(), H());
+
+    const cx = W()/2, cy = H()/2 + 20;
+    const r = Math.min(W(), H()) * 0.37;
+
+    // Draw rotating disc (Earth surface view)
+    const disc = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    disc.addColorStop(0, '#0f2a0f'); disc.addColorStop(0.5, '#0d2a1a'); disc.addColorStop(1, '#0a1a10');
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2);
+    ctx.fillStyle = disc; ctx.fill();
+    ctx.strokeStyle = '#1a3a2a'; ctx.lineWidth = 1.5; ctx.stroke();
+
+    // Compass rose
+    const dirs = [['N',0,-1],['S',0,1],['E',1,0],['W',-1,0]];
+    for (const [d, dx, dy] of dirs) {
+      label(d, cx + dx*(r-20), cy + dy*(r-20), '#2a5a3a', 11);
+    }
+
+    // Grid lines
+    for (let a = 0; a < Math.PI*2; a += Math.PI/6) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a)*r, cy + Math.sin(a)*r);
+      ctx.strokeStyle = '#1a3a2a'; ctx.lineWidth = 0.5; ctx.stroke();
+    }
+
+    // Origin marker
+    ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI*2);
+    ctx.fillStyle = '#3fb950'; ctx.fill();
+
+    // Update and draw trails
+    for (const tr of s.trails) {
+      if (!tr.done) {
+        for (let step = 0; step < 3; step++) {
+          const dt = 0.016;
+          // Coriolis: deflect velocity
+          const dvx =  2 * tr.omega * tr.vy;
+          const dvy = -2 * tr.omega * tr.vx;
+          tr.vx += dvx * dt; tr.vy += dvy * dt;
+          tr.x += tr.vx * dt * 20; tr.y += tr.vy * dt * 20;
+          tr.t += dt;
+          tr.pts.push({x: tr.x, y: tr.y});
+          // Inertial (straight)
+          tr.ix += tr.ivx * dt * 20; tr.iy += tr.ivy * dt * 20;
+          tr.inertialPts.push({x: tr.ix, y: tr.iy});
+          const dist = Math.hypot(tr.x - cx, tr.y - cy);
+          if (dist > r * 0.92 || tr.t > 3) { tr.done = true; break; }
+        }
+      }
+      // Draw inertial path
+      if (tr.inertialPts.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(tr.inertialPts[0].x, tr.inertialPts[0].y);
+        for (const p of tr.inertialPts) ctx.lineTo(p.x, p.y);
+        ctx.strokeStyle = 'rgba(88,166,255,0.35)'; ctx.lineWidth = 1.5; ctx.setLineDash([4,4]); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      // Draw rotating-frame path (deflected)
+      if (tr.pts.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(tr.pts[0].x, tr.pts[0].y);
+        for (const p of tr.pts) ctx.lineTo(p.x, p.y);
+        ctx.strokeStyle = '#f85149'; ctx.lineWidth = 2; ctx.stroke();
+        // Head dot
+        const last = tr.pts[tr.pts.length-1];
+        ctx.beginPath(); ctx.arc(last.x, last.y, 3.5, 0, Math.PI*2);
+        ctx.fillStyle = '#f85149'; ctx.fill();
+        // Deflection indicator
+        if (tr.done && tr.pts.length > 2) {
+          const inEnd = tr.inertialPts[tr.inertialPts.length-1];
+          arrow(inEnd.x, inEnd.y, last.x, last.y, '#d29922', 1.5);
+          label('Coriolis deflection', (inEnd.x+last.x)/2+10, (inEnd.y+last.y)/2, '#d29922', 9, 'left');
+        }
+      }
+    }
+
+    // Legend
+    ctx.beginPath(); ctx.moveTo(cx+r+8, H()*0.3); ctx.lineTo(cx+r+28, H()*0.3);
+    ctx.strokeStyle = 'rgba(88,166,255,0.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([4,4]); ctx.stroke(); ctx.setLineDash([]);
+    label('Inertial (straight)', cx+r+32, H()*0.3+4, '#58a6ff', 9, 'left');
+    ctx.beginPath(); ctx.moveTo(cx+r+8, H()*0.3+16); ctx.lineTo(cx+r+28, H()*0.3+16);
+    ctx.strokeStyle = '#f85149'; ctx.lineWidth = 2; ctx.stroke();
+    label('Apparent (rotating)', cx+r+32, H()*0.3+20, '#f85149', 9, 'left');
+
+    // Stats
+    const statsEl = document.getElementById('co-stats');
+    const latRad = s.latitude * Math.PI/180;
+    const omega = 7.27e-5 * Math.sin(latRad);
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <div class="stat"><strong>${s.latitude}°</strong>Latitude</div>
+        <div class="stat"><strong>${s.hemisphere}</strong>Hemisphere</div>
+        <div class="stat"><strong>${omega.toExponential(2)}</strong>Ω·sin(φ)</div>
+        <div class="stat"><strong>${s.hemisphere==='north'?'Right':'Left'}</strong>Deflection</div>
+      `;
+    }
+  }
+
+  return { init, loop };
+})();
+
+// ══════════════════════════════════════════════════════════════════════════════
+// MODULE 8 — HYDRAULIC RAM PUMP
+// ══════════════════════════════════════════════════════════════════════════════
+modules.hydraulicram = (() => {
+  const s = {
+    supplyH: 0.6,
+    deliveryH: 0.85,
+    phase: 'accelerate', // accelerate → waste valve closes → pressure wave → delivery
+    phaseT: 0,
+    phaseDur: [1.2, 0.1, 0.3, 0.4],
+    pulses: 0,
+    efficiency: 0,
+    particles: [],
+  };
+
+  function sidebar() {
+    document.getElementById('sb').innerHTML = `
+<div class="module-title">Hydraulic Ram Pump</div>
+<div class="insight"><b>No electricity needed:</b> A hydraulic ram pump uses the momentum (water hammer) of a large low-head flow to push a small fraction of water to a much greater height. Used for centuries in rural water supply.</div>
+<label><span>Supply Head <em id="hr-sh-v">60%</em></span>
+  <input type="range" id="hr-sh" min="0.2" max="0.95" step="0.01" value="0.6">
+</label>
+<label><span>Delivery Head <em id="hr-dh-v">85%</em></span>
+  <input type="range" id="hr-dh" min="0.3" max="2.0" step="0.01" value="0.85">
+</label>
+<hr class="separator">
+<div class="stat-grid" id="hr-stats"></div>
+<div class="formula">η = Q_d·H_d / (Q_s·H_s)<br>Rankine efficiency:<br>η = D(S−d) / [S(D−d)]</div>
+<div class="insight warn"><b>Historical use:</b> Ram pumps were used in 18th–19th century Europe to supply hilltop estates from streams. They operate continuously, 24/7, with zero energy input beyond the falling water.</div>
+<div class="insight good"><b>Water hammer principle:</b> When the waste valve slams shut, the kinetic energy of water converts to pressure (Joukowsky equation: ΔP = ρ·c·Δv). This spike opens the delivery valve, forcing water uphill.</div>
+    `;
+    document.getElementById('hr-sh').addEventListener('input', e => {
+      s.supplyH = parseFloat(e.target.value);
+      document.getElementById('hr-sh-v').textContent = Math.round(s.supplyH*100)+'%';
+    });
+    document.getElementById('hr-dh').addEventListener('input', e => {
+      s.deliveryH = parseFloat(e.target.value);
+      document.getElementById('hr-dh-v').textContent = Math.round(s.deliveryH*100)+'%';
+    });
+  }
+
+  function init() { sidebar(); s.phase = 'accelerate'; s.phaseT = 0; s.pulses = 0; s.particles = []; }
+
+  function loop() {
+    animId = requestAnimationFrame(loop);
+    t += 0.016;
+    ctx.clearRect(0, 0, W(), H());
+
+    const phases = ['accelerate','slam','pressure','deliver'];
+    const pIdx = phases.indexOf(s.phase);
+    s.phaseT += 0.016;
+    if (s.phaseT > s.phaseDur[pIdx]) {
+      s.phaseT = 0;
+      s.phase = phases[(pIdx+1)%4];
+      if (s.phase === 'accelerate') s.pulses++;
+    }
+
+    // Layout
+    const cx = W()/2;
+    const supplyY = H()*0.12;
+    const supplyX = W()*0.1;
+    const supplyW = 80, supplyH2 = 90;
+    const deliveryX = W()*0.82;
+    const deliveryBaseY = H()*0.25;
+    const deliveryH2 = clamp(s.deliveryH * 180, 50, H()*0.7);
+    const deliveryY = deliveryBaseY;
+    const pumpX = cx - 45, pumpY = H()*0.54;
+    const pumpW = 90, pumpH = 55;
+
+    // Supply tank
+    roundRect(supplyX, supplyY, supplyW, supplyH2, 4, '#1a1f28', '#30363d');
+    const supFY = supplyY + supplyH2 * (1-s.supplyH);
+    drawFluid(supplyX, supFY, supplyW, supplyH2*s.supplyH, 0.85);
+    label('Supply', supplyX + supplyW/2, supplyY - 12, '#8b949e', 10);
+    label(`h=${Math.round(s.supplyH*100)}%`, supplyX + supplyW/2, supFY-6, '#58a6ff', 9);
+
+    // Drive pipe: supply → pump
+    const dpX = supplyX+supplyW/2, dpY1 = supplyY+supplyH2, dpY2 = pumpY;
+    const dPipeG = ctx.createLinearGradient(0, dpY1, 0, dpY2);
+    dPipeG.addColorStop(0, '#1a1f28'); dPipeG.addColorStop(1, '#1a1f28');
+    roundRect(dpX-8, dpY1, 16, dpY2-dpY1, 2, '#1a1f28', '#30363d');
+    // Flow indicator
+    const flowAnim = s.phase === 'accelerate' || s.phase === 'deliver';
+    if (flowAnim && Math.random() < 0.3) {
+      s.particles.push({ x: dpX, y: dpY1 + Math.random()*10, vx: 0, vy: 1.5+Math.random(), isIn: true, life: 2 });
+    }
+
+    // Pump body
+    const shakeX = s.phase === 'slam' ? (Math.random()-0.5)*4 : 0;
+    roundRect(pumpX+shakeX, pumpY, pumpW, pumpH, 6, '#21262d', '#58a6ff');
+    label('RAM PUMP', pumpX + pumpW/2 + shakeX, pumpY + pumpH/2 + 5, '#58a6ff', 9);
+
+    // Waste valve (bottom)
+    const wasteOpen = s.phase === 'accelerate';
+    const wasteY = pumpY + pumpH - 5;
+    const wasteX = pumpX + pumpW/2;
+    roundRect(wasteX-8, wasteY, 16, wasteOpen ? 20 : 8, 3,
+      wasteOpen ? '#1e6fd4' : '#f85149',
+      wasteOpen ? '#58a6ff' : '#f85149');
+    label(wasteOpen ? 'WASTE' : 'CLOSED', wasteX, wasteY + 28, wasteOpen ? '#58a6ff' : '#f85149', 9);
+
+    // Delivery pipe: pump → delivery tank
+    const delivTankTopY = deliveryY;
+    const delivTankBotY = deliveryY + deliveryH2;
+    roundRect(deliveryX-supplyW/2, delivTankTopY, supplyW, deliveryH2, 4, '#1a1f28', '#30363d');
+    const delFluidH = deliveryH2 * clamp(s.pulses * 0.02, 0.05, 0.9);
+    const delFY = delivTankBotY - delFluidH;
+    drawFluid(deliveryX-supplyW/2+3, delFY, supplyW-6, delFluidH, 0.85);
+    label('Delivery', deliveryX, delivTankTopY-12, '#8b949e', 10);
+    const delivHeightM = Math.round(s.deliveryH * 20) + 10;
+    label(`${delivHeightM}m`, deliveryX, delivTankTopY+10, '#3fb950', 10);
+
+    // Delivery pipe arc
+    const dpMidX1 = pumpX + pumpW + 5, dpMidY1 = pumpY + pumpH*0.3;
+    const dpMidX2 = deliveryX, dpMidY2 = delivTankBotY;
+    ctx.beginPath();
+    ctx.moveTo(dpMidX1, dpMidY1);
+    ctx.bezierCurveTo(dpMidX1+40, dpMidY1-30, dpMidX2-30, dpMidY2-20, dpMidX2, dpMidY2);
+    ctx.strokeStyle = s.phase === 'deliver' ? '#3fb950' : '#30363d'; ctx.lineWidth = 8; ctx.stroke();
+    ctx.strokeStyle = s.phase === 'deliver' ? '#3fb95088' : '#21262d'; ctx.lineWidth = 5; ctx.stroke();
+
+    // Delivery particles
+    if (s.phase === 'deliver' && Math.random() < 0.4) {
+      s.particles.push({ x: pumpX+pumpW+5, y: pumpY+pumpH*0.3, bezT: 0,
+        p1x: dpMidX1+40, p1y: dpMidY1-30, p2x: dpMidX2-30, p2y: dpMidY2-20,
+        ex: dpMidX2, ey: dpMidY2, isDelivery: true, speed: 0.025+Math.random()*0.02, life: 1 });
+    }
+
+    // Update particles
+    for (const p of s.particles) {
+      if (p.isDelivery) {
+        p.bezT = clamp(p.bezT + p.speed, 0, 1);
+        const bi = 1-p.bezT;
+        p.x = bi*bi*bi*(pumpX+pumpW+5) + 3*bi*bi*p.bezT*p.p1x + 3*bi*p.bezT*p.bezT*p.p2x + p.bezT*p.bezT*p.bezT*p.ex;
+        p.y = bi*bi*bi*(pumpY+pumpH*0.3) + 3*bi*bi*p.bezT*p.p1y + 3*bi*p.bezT*p.bezT*p.p2y + p.bezT*p.bezT*p.bezT*p.ey;
+        p.life -= 0.016;
+        if (p.bezT >= 1) p.life = 0;
+      } else {
+        p.y += p.vy; p.x += p.vx; p.life -= 0.016;
+        if (p.y > pumpY+pumpH*0.8) p.life = 0;
+      }
+      ctx.beginPath(); ctx.arc(p.x, p.y, 2.5, 0, Math.PI*2);
+      ctx.fillStyle = p.isDelivery ? `rgba(63,185,80,${p.life*0.7})` : `rgba(80,170,255,${p.life*0.4})`;
+      ctx.fill();
+    }
+    s.particles = s.particles.filter(p => p.life > 0).slice(-60);
+
+    // Phase label
+    const phaseColors = { accelerate: '#58a6ff', slam: '#f85149', pressure: '#d29922', deliver: '#3fb950' };
+    const phaseDesc  = { accelerate: 'Flow accelerating...', slam: '⚡ WATER HAMMER!', pressure: 'Pressure wave', deliver: '↑ Delivering water' };
+    label(phaseDesc[s.phase], cx, H()*0.9, phaseColors[s.phase], 12);
+
+    // Stats
+    const statsEl = document.getElementById('hr-stats');
+    const eff = clamp(s.supplyH / s.deliveryH * 0.7, 0, 0.82);
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <div class="stat"><strong>${s.pulses}</strong>Pulses</div>
+        <div class="stat"><strong>${(eff*100).toFixed(0)}%</strong>Efficiency</div>
+        <div class="stat"><strong>${Math.round(s.supplyH*5)}m</strong>Supply Head</div>
+        <div class="stat"><strong>${delivHeightM}m</strong>Delivery Head</div>
+      `;
+    }
+  }
+
+  return { init, loop };
+})();
+
+// ─── Boot ───────────────────────────────────────────────────────────────────
+switchModule('archimedes');
+</script>
+</body>
+</html>
